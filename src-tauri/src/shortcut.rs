@@ -14,8 +14,13 @@ pub fn init_shortcuts(app: &App) {
     // Register shortcuts with the bindings from settings
     for (_id, binding) in settings.bindings {
         // Pass app.handle() which is &AppHandle
-        if let Err(e) = _register_shortcut(app.handle(), binding) {
+        if let Err(e) = _register_shortcut(app.handle(), binding.clone()) {
             eprintln!("Failed to register shortcut {} during init: {}", _id, e);
+        } else {
+            eprintln!(
+                "DEBUG Successfully registered shortcut '{}' for binding '{}'",
+                binding.current_binding, _id
+            );
         }
     }
 }
@@ -254,6 +259,7 @@ pub fn resume_binding(app: AppHandle, id: String) -> Result<(), String> {
 }
 
 fn _register_shortcut(app: &AppHandle, binding: ShortcutBinding) -> Result<(), String> {
+    eprintln!("DEBUG(_register_shortcut) this is being called");
     // Validate human-level rules first
     if let Err(e) = validate_shortcut_string(&binding.current_binding) {
         eprintln!(
@@ -286,8 +292,10 @@ fn _register_shortcut(app: &AppHandle, binding: ShortcutBinding) -> Result<(), S
     // Clone binding.id for use in the closure
     let binding_id_for_closure = binding.id.clone();
 
+    // FIXME: global_shortcut is not listening to wayland key bindings
     app.global_shortcut()
         .on_shortcut(shortcut, move |ah, scut, event| {
+            log::debug!("Shortcut triggered: '{}' with state {:?}", scut.into_string(), event.state);
             if scut == &shortcut {
                 let shortcut_string = scut.into_string();
                 let settings = get_settings(ah);
@@ -335,6 +343,12 @@ fn _register_shortcut(app: &AppHandle, binding: ShortcutBinding) -> Result<(), S
             eprintln!("_register_shortcut registration error: {}", error_msg);
             error_msg
         })?;
+
+    log::debug!(
+        "Successfully registered shortcut '{}' for binding '{}'",
+        binding.current_binding,
+        binding.id
+    );
 
     Ok(())
 }
